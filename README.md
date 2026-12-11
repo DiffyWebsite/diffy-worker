@@ -39,22 +39,13 @@ adds about one second per screenshot and cannot stall a job.
 
 See `test_jobs/iframe-embed-settle.json` for a page that needs it.
 
-### Priority queue fallback
+### Job queue
 
-Workers normally poll only `JOB_QUEUE_NAME`. A worker can prefer that queue and
-borrow work from another queue when it is empty by setting
-`FALLBACK_JOB_QUEUE_NAME`:
+Workers poll the SQS queue named in `JOB_QUEUE_NAME`:
 
 ```dotenv
-JOB_QUEUE_NAME=BigSetScreenshotJobsChrome131
-FALLBACK_JOB_QUEUE_NAME=PlaywrightScreenshotJobsChrome131
+JOB_QUEUE_NAME=ScreenshotJobsChrome158
 ```
-
-The primary queue is checked at the start of every worker cycle. The fallback
-queue is polled only when the primary queue has no message. Completed messages
-are deleted from their source queue, and failed jobs are retried on that same
-queue. The worker's AWS identity therefore needs receive, delete, and send
-permissions for both queues.
 
 ### Release container to docker hub
 ```shell
@@ -86,10 +77,15 @@ docker buildx rm multi-platform-builder
 
 ### Chrome
 
-To install specific version of Chromium
-https://www.chromium.org/getting-involved/download-chromium/
+Production workers and the Docker image run Chrome for Testing 158.0.8127.36 at
+`/usr/bin/chromium-browser`, driven by Playwright 1.65.0 (bundled Chromium 158).
+Downloads: https://googlechromelabs.github.io/chrome-for-testing/
 
-Chromium 136 installed as part of Ubuntu 24.04.
+When upgrading Chrome, change these together:
+- the Chrome for Testing build on the servers and `CHROME_VERSION` in `docker/Dockerfile`
+- `playwright` / `playwright-core` in `package.json` (pin the release whose bundled Chromium
+  has the same major; check `browsers.json` in the package) and `playwright@` in the Dockerfile
+- the `Chrome/<major>.0.0.0` default user agent in `lib/func.js`
 
 Create a job in SQS. Once created edit it and clear "Access policy" section. 
 
