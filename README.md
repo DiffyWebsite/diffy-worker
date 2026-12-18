@@ -29,6 +29,18 @@ To start an app with a test job without using the cloud (to save files locally)
 node --env-file=.env index.js --local=true --file=test_jobs/screenshot1.json
 ```
 
+### Screenshot worker identity
+
+Chromium and WebKit include `DiffyBot/1.0 (+https://docs.diffy.website/features/diffy-bot)`
+in the User-Agent on every screenshot request. A custom `User-Agent` in `args.headers`
+changes the browser string and keeps this suffix. The worker uses its default browser
+string when it recognizes another bot's identity, including the old Googlebot setting.
+
+To exclude screenshot visits from analytics, skip tracking when
+`navigator.userAgent.includes('DiffyBot/1.0')` is true. See
+[Diffy bot](https://docs.diffy.website/features/diffy-bot) for the full default header
+and the IP addresses used by projects with the single IP option enabled.
+
 ### Embedded iframes (forms, widgets)
 
 Before the final page height is measured the worker waits for web fonts inside every child
