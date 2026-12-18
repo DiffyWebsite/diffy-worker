@@ -29,6 +29,18 @@ To start an app with a test job without using the cloud (to save files locally)
 node --env-file=.env index.js --local=true --file=test_jobs/screenshot1.json
 ```
 
+### Screenshot worker identity
+
+Chromium and WebKit include `DiffyBot/1.0 (+https://docs.diffy.website/features/diffy-bot)`
+in the User-Agent on every screenshot request. A custom `User-Agent` in `args.headers`
+changes the browser string and keeps this suffix. The worker uses its default browser
+string when it recognizes another bot's identity, including the old Googlebot setting.
+
+To exclude screenshot visits from analytics, skip tracking when
+`navigator.userAgent.includes('DiffyBot/1.0')` is true. See
+[Diffy bot](https://docs.diffy.website/features/diffy-bot) for the full default header
+and the IP addresses used by projects with the single IP option enabled.
+
 ### Embedded iframes (forms, widgets)
 
 Before the final page height is measured the worker waits for web fonts inside every child
@@ -85,7 +97,15 @@ When upgrading Chrome, change these together:
 - the Chrome for Testing build on the servers and `CHROME_VERSION` in `docker/Dockerfile`
 - `playwright` / `playwright-core` in `package.json` (pin the release whose bundled Chromium
   has the same major; check `browsers.json` in the package) and `playwright@` in the Dockerfile
-- the `Chrome/<major>.0.0.0` default user agent in `lib/func.js`
+- the `Chrome/<major>.0.0.0` default user agent in `lib/request-headers.js` and its expected
+  value in `test/user-agent.test.js`
+
+After upgrading Chrome or Playwright, run `node --test test/chromium-user-agent.integration.js`.
+It checks headless window dimensions after resizing and the User-Agent on service worker
+registration and updates. The test uses a local HTTP server and either
+`/usr/bin/chromium-browser` or the Chrome for Testing build installed by Playwright.
+Recheck `restoreHeadlessDefaults` in `lib/chromiumBrowser.js` on Playwright upgrades because
+it relies on Playwright's internal browser settings.
 
 Create a job in SQS. Once created edit it and clear "Access policy" section. 
 
