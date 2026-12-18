@@ -23,6 +23,19 @@ describe('Screenshot worker User-Agent', () => {
     }
   })
 
+  it('falls back to the default for invalid header characters before trimming', () => {
+    for (const value of ['Mobile\0/1.0', 'Mobile/1.0\r\n', 'Mobile\x1f/1.0', 'Mobile\x7f/1.0']) {
+      assert.equal(withUserAgent(value), defaultAgent)
+    }
+    assert.equal(withUserAgent('Mobile/1.0\tBrowser/2.0'), `Mobile/1.0\tBrowser/2.0 ${identity}`)
+  })
+
+  it('preserves mobile device names that end in bot', () => {
+    const mobile = 'Mozilla/5.0 (Linux; Android 10; CUBOT X30) AppleWebKit/537.36 ' +
+      '(KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36'
+    assert.equal(withUserAgent(mobile), `${mobile} ${identity}`)
+  })
+
   it('keeps the first custom browser string and scopes only unrelated headers to the site', () => {
     const headers = [
       { header: ' uSeR-aGeNt ', value: ' Mobile/1.0 ' },
@@ -50,12 +63,19 @@ describe('Screenshot worker User-Agent', () => {
     }
   })
 
-  it('sets the same agent at Chromium launch for service worker script requests', async t => {
-    const launch = t.mock.method(chromium, 'launch', async () => ({}))
+  it('sets the launch agent without changing headless mode or the host platform', async t => {
+    const platform = { darwin: 'mac', win32: 'win' }[process.platform] || 'linux'
+    const launch = t.mock.method(chromium, 'launch', async () => {
+      const impl = { options: { headful: true }, _platform: () => 'other' }
+      return { _connection: { toImpl: () => impl } }
+    })
     const browser = new ChromiumBrowser()
-    const headers = [{ header: 'user-agent', value: 'Mobile/1.0' }]
-    for (const job of [{ args: { headers } }, {}]) {
-      await browser.getBrowser(null, job)
+    for (const value of ['Mobile/1.0', 'Mobile/1.0\0', undefined]) {
+      const job = value ? { args: { headers: [{ header: 'user-agent', value }] } } : {}
+      const launched = await browser.getBrowser(null, job)
+      const impl = launched._connection.toImpl(launched)
+      assert.equal(impl.options.headful, false)
+      assert.equal(impl._platform(), platform)
       const { args } = launch.mock.calls.at(-1).arguments[0]
       const userAgents = args.filter(arg => arg.startsWith('--user-agent='))
       assert.deepEqual(userAgents, [`--user-agent=${buildHeaderState(job).userAgentString}`])
@@ -64,7 +84,11 @@ describe('Screenshot worker User-Agent', () => {
 
   it('falls back to the default for the old analytics setting and other crawlers', () => {
     const legacy = 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'
-    for (const value of [legacy, 'GOOGLEBOT-News', 'bingbot/2.0', `Googlebot/2.1 ${identity}`]) {
+    for (const value of [
+      legacy, 'GOOGLEBOT-News', 'bingbot/2.0', `Googlebot/2.1 ${identity}`,
+      'ExampleBot/1.0', 'ExampleCrawler/1.0', 'ExampleSpider/1.0', 'facebookexternalhit/1.1',
+      'Mozilla/5.0 (compatible; Yahoo! Slurp; +https://example.org)'
+    ]) {
       assert.equal(withUserAgent(value), defaultAgent)
     }
   })

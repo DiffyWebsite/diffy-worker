@@ -100,6 +100,13 @@ When upgrading Chrome, change these together:
 - the `Chrome/<major>.0.0.0` default user agent in `lib/request-headers.js` and its expected
   value in `test/user-agent.test.js`
 
+After upgrading Chrome or Playwright, run `node --test test/chromium-user-agent.integration.js`.
+It checks headless window dimensions after resizing and the User-Agent on service worker
+registration and updates. The test uses a local HTTP server and either
+`/usr/bin/chromium-browser` or the Chrome for Testing build installed by Playwright.
+Recheck `restoreHeadlessDefaults` in `lib/chromiumBrowser.js` on Playwright upgrades because
+it relies on Playwright's internal browser settings.
+
 Create a job in SQS. Once created edit it and clear "Access policy" section. 
 
 Additionally installed fonts on production workers:
