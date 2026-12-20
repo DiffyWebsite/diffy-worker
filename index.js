@@ -202,7 +202,11 @@ process.on('unhandledRejection', (reason, p) => {
 
     scheduleShutdown(baseHandler);
     browser = await browserInstance.getBrowser(proxy, data.params)
-    results = await run(message, browser, executor);
+    data.params.local = message.local
+    if (isSqs) {
+      SqsSender.recordQueueWait(data.params, message.Attributes)
+    }
+    results = [await executor.run(browser, data, handlerTimeExecuteStart)]
     // If we use local json file we are debugging.
     if (debug || jobFile || jobFileContent) {
       // logger.info('Executor result', results);
@@ -257,24 +261,4 @@ const closeBrowser = async (browser) => {
       logger.error('Failed to close browser', { error: e })
     }
   }
-}
-
-/**
- * Parse events and run executor.
- *
- * @param message
- * @param browser
- * @param executor
- * @return {Promise<[]>}
- */
-const run = async (message, browser, executor) => {
-  const results = []
-  if (Object.hasOwn(message,'Body')) {
-    const data = JSON.parse(message.Body);
-    data.params.local = message.local;
-
-    const result = await executor.run(browser, data)
-    results.push(result)
-  }
-  return results
 }
