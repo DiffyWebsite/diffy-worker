@@ -56,6 +56,34 @@ describe('SqsSender job queue', () => {
     assert.equal(job.queueURL, sender.queueURL)
     assert.equal(calls.length, 1)
     assert.equal(calls[0].WaitTimeSeconds, 20)
+    assert.deepEqual(calls[0].MessageSystemAttributeNames, [
+      'SentTimestamp', 'ApproximateFirstReceiveTimestamp'
+    ])
+  })
+
+  it('measures wait until first pickup and adds the wait on retries', () => {
+    const params = {}
+    SqsSender.recordQueueWait(params, {
+      SentTimestamp: '1000', ApproximateFirstReceiveTimestamp: '1000'
+    })
+    assert.equal(params.queueWaitMs, 0)
+    SqsSender.recordQueueWait(params, {
+      SentTimestamp: '5000', ApproximateFirstReceiveTimestamp: '6500'
+    })
+    SqsSender.recordQueueWait(params, {
+      SentTimestamp: '28000', ApproximateFirstReceiveTimestamp: '33000'
+    })
+    assert.equal(params.queueWaitMs, 6500)
+  })
+
+  it('keeps missing and invalid queue timings distinct from zero wait', () => {
+    const params = {}
+    SqsSender.recordQueueWait(params, undefined)
+    assert.equal(params.queueWaitMs, undefined)
+    SqsSender.recordQueueWait(params, {
+      SentTimestamp: '5000', ApproximateFirstReceiveTimestamp: '4500'
+    })
+    assert.equal(params.queueWaitMs, undefined)
   })
 
   it('returns no job when the queue is empty', async () => {
