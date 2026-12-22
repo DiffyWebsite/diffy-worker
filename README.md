@@ -41,6 +41,14 @@ To exclude screenshot visits from analytics, skip tracking when
 [Diffy bot](https://docs.diffy.website/features/diffy-bot) for the full default header
 and the IP addresses used by projects with the single IP option enabled.
 
+### Screenshot navigation
+
+The worker allows up to 90 seconds for the page's `load` event. It then waits up to
+10 seconds for network idle, continuing sooner if requests settle. If background
+requests keep the network busy, the worker keeps the loaded page and proceeds with
+font checks, stabilization and the configured screenshot delay. A failed page load
+can still trigger a retry.
+
 ### Embedded iframes (forms, widgets)
 
 Before the final page height is measured the worker waits for web fonts inside every child
