@@ -48,6 +48,33 @@ shows `[Diffy] Worker hostname` and includes the server name in `workerHostname`
 Chromium and WebKit captures include this entry, even when the page logs nothing.
 During a gradual rollout, only captures from updated workers have this field.
 
+### Form login and protected screenshots
+
+The worker checks whether the submit button is clickable before submitting. A slow
+navigation after a click never triggers a second click. If an overlay blocks a native
+button, the worker uses Enter. Custom controls retain the DOM click fallback.
+
+For background logins the worker watches main-frame fetch and XMLHttpRequest
+POST, PUT and PATCH requests from submission through their redirects. It waits
+for 400 ms without another matching request, with a 15-second limit after the
+submit action. A normal page navigation skips the quiet period. The worker
+then checks the destination even if background activity continued past the limit.
+
+For jobs using a login form, the worker checks the destination after navigation
+and again immediately before capture. It recognizes a visible WordPress login form
+even at a custom URL. For other forms, the worker looks for both the password and
+submit controls after a redirect back to the configured login URL or the URL where
+the form appeared. This covers Drupal redirecting `/user` to `/user/login`.
+The check compares origins and paths, ignoring query strings and trailing slashes.
+
+If the login form returns, the worker retries once in a fresh browser context.
+An explicit WordPress rejection ends the job immediately. A persistent login
+screen produces an authentication error and skips further queue retries.
+HTTP Basic, cookie-only and public jobs skip these form checks.
+
+Run `node --test test/form-auth.integration.js` with Chromium installed to check
+these flows against a local HTTP server with test credentials.
+
 ### Chromium font diagnostics
 
 In Diffy, use **Download console log** for each side of a comparison and search for
