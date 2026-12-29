@@ -41,6 +41,40 @@ To exclude screenshot visits from analytics, skip tracking when
 [Diffy bot](https://docs.diffy.website/features/diffy-bot) for the full default header
 and the IP addresses used by projects with the single IP option enabled.
 
+### Screenshot worker hostname
+
+Use **Download console log** on either side of a Diffy comparison. The first entry
+shows `[Diffy] Worker hostname` and includes the server name in `workerHostname`.
+Chromium and WebKit captures include this entry, even when the page logs nothing.
+During a gradual rollout, only captures from updated workers have this field.
+
+### Chromium font diagnostics
+
+In Diffy, use **Download console log** for each side of a comparison and search for
+`[Diffy] Font diagnostics`. Local captures use the same JSON array in the `jsConsole` file.
+Each Chromium screenshot includes an info entry with a `fontDiagnostics` object.
+
+- Compare `samples` by element tag and page coordinates (CSS pixels). Each sample contains
+  the computed `css` and the `fonts` Chromium used for its direct text. Check `postScriptName`,
+  `familyName`, `isCustomFont` and `glyphCount` for each font. A single element can use more
+  than one font. The log also records the Chromium version and worker platform and architecture.
+- Check `failedRequests` for font requests that received HTTP errors or failed at the network
+  level from navigation through capture, including requests from frames. The worker keeps
+  up to 50 failures. `failuresTruncated` indicates more. Diagnostic URLs omit credentials,
+  query strings, fragments and inline data.
+- Check `failedFaces` for font loading or decoding errors, including invalid files that
+  returned HTTP 200. `fontSetStatus` records whether the document was still loading fonts.
+
+Immediately after capture, the worker checks up to 2,000 text nodes and samples up to 32
+representative elements in the main document. It excludes iframe and shadow DOM text.
+The samples describe the page before any screenshot file cropping. `truncated` flags a
+sampling or font face limit and `skipped` counts elements Chromium could no longer inspect.
+If inspection fails or exceeds one second, `error` records `unavailable` or `timeout`.
+The screenshot and recorded request failures are still saved.
+
+Run `node --test test/font-diagnostics.integration.js` to verify rendering and failure
+reporting with Chromium and a local HTTP server.
+
 ### Embedded iframes (forms, widgets)
 
 Before the final page height is measured the worker waits for web fonts inside every child
